@@ -35,7 +35,7 @@ Na primeira inicialização, o aplicativo cria as tabelas necessárias no banco 
 
 ## Configuracao
 
-Defina as variáveis abaixo em um arquivo `.env` na raiz do projeto ou nos Secrets do Streamlit. Nunca publique credenciais reais no repositório.
+Defina as variáveis abaixo em um arquivo `.env` na raiz do projeto ou nos Secrets do Streamlit. Os arquivos `.env` e `.streamlit/secrets.toml` são ignorados pelo Git. Nunca publique credenciais reais no repositório.
 
 ```dotenv
 DATABASE_URL=postgresql://usuario:senha@localhost:5432/flashcards
