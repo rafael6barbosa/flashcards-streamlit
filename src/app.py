@@ -1,3 +1,8 @@
+import logging
+import smtplib
+from email.message import EmailMessage
+from urllib.parse import quote
+
 import streamlit as st
 import pandas as pd
 import json
@@ -13,8 +18,75 @@ st.set_page_config(page_title="Flashcards", page_icon="📇", layout="wide")
 if "authenticated_user" not in st.session_state:
     st.session_state.authenticated_user = None
 
+
+def _smtp_settings():
+    host = db.get_config_value("SMTP_HOST")
+    sender = db.get_config_value("SMTP_FROM_EMAIL")
+    username = db.get_config_value("SMTP_USERNAME")
+    password = db.get_config_value("SMTP_PASSWORD")
+    if not host or not sender:
+        raise ValueError("Configure SMTP_HOST e SMTP_FROM_EMAIL para habilitar a recuperação.")
+    if bool(username) != bool(password):
+        raise ValueError("Configure SMTP_USERNAME e SMTP_PASSWORD juntos.")
+    return {
+        "host": host,
+        "port": int(db.get_config_value("SMTP_PORT") or 587),
+        "sender": sender,
+        "username": username,
+        "password": password,
+    }
+
+
+def _send_password_reset_email(email, token, smtp_settings):
+    app_url = db.get_config_value("APP_URL") or "http://localhost:8501"
+    reset_url = f"{app_url.rstrip('/')}?reset_token={quote(token, safe='')}"
+    message = EmailMessage()
+    message["Subject"] = "Redefinição de senha - Flashcards"
+    message["From"] = smtp_settings["sender"]
+    message["To"] = email
+    message.set_content(
+        "Recebemos uma solicitação para redefinir sua senha.\n\n"
+        f"Acesse o link abaixo em até 30 minutos:\n{reset_url}\n\n"
+        "Se você não solicitou a redefinição, ignore esta mensagem."
+    )
+
+    with smtplib.SMTP(smtp_settings["host"], smtp_settings["port"], timeout=15) as server:
+        server.starttls()
+        if smtp_settings["username"]:
+            server.login(smtp_settings["username"], smtp_settings["password"])
+        server.send_message(message)
+
+
+reset_token = st.query_params.get("reset_token")
+if reset_token:
+    st.title("Redefinir senha")
+    with st.form("password_reset_form"):
+        new_password = st.text_input("Nova senha", type="password")
+        confirm_password = st.text_input("Confirme a nova senha", type="password")
+        submitted = st.form_submit_button("Salvar nova senha", use_container_width=True)
+
+    if submitted:
+        if len(new_password) < 8:
+            st.error("A senha deve ter pelo menos 8 caracteres.")
+        elif new_password != confirm_password:
+            st.error("As senhas não coincidem.")
+        elif db.reset_password(reset_token, new_password):
+            st.session_state.password_reset_complete = True
+            st.query_params.clear()
+            st.rerun()
+        else:
+            st.error("Este link de redefinição é inválido ou expirou. Solicite outro.")
+
+    if st.button("Voltar ao login"):
+        st.query_params.clear()
+        st.rerun()
+    st.stop()
+
 if st.session_state.authenticated_user is None:
     st.title("Login")
+    if st.session_state.pop("password_reset_complete", False):
+        st.success("Senha redefinida com sucesso. Entre com sua nova senha.")
+
     with st.form("login_form"):
         email = st.text_input("E-mail")
         password = st.text_input("Senha", type="password")
@@ -27,6 +99,29 @@ if st.session_state.authenticated_user is None:
             st.rerun()
         else:
             st.error("E-mail ou senha inválidos.")
+
+    with st.expander("Esqueceu sua senha?"):
+        with st.form("password_recovery_form"):
+            recovery_email = st.text_input("E-mail cadastrado")
+            recovery_submitted = st.form_submit_button(
+                "Enviar link de redefinição",
+                use_container_width=True,
+            )
+
+        if recovery_submitted:
+            try:
+                smtp_settings = _smtp_settings()
+                token = db.create_password_reset_token(recovery_email)
+                if token:
+                    _send_password_reset_email(recovery_email.strip(), token, smtp_settings)
+            except (OSError, smtplib.SMTPException, ValueError):
+                logging.getLogger(__name__).exception(
+                    "Falha ao processar o envio de redefinição de senha."
+                )
+            st.info(
+                "Se o e-mail estiver cadastrado, você receberá um link para redefinir "
+                "a senha. Verifique também a pasta de spam."
+            )
     st.stop()
 
 # Custom CSS para melhor responsividade

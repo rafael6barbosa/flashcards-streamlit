@@ -110,6 +110,15 @@ def init_db():
         )
     """)
 
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS password_reset_tokens (
+            token_hash TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            expires_at TIMESTAMPTZ NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     conn.commit()
     c.close()
     conn.close()
@@ -127,6 +136,10 @@ def _get_secret(name):
     except Exception:
         pass
     return os.getenv(name)
+
+
+def get_config_value(name):
+    return _get_secret(name)
 
 
 def _hash_password(password, salt=None):
@@ -175,6 +188,68 @@ def authenticate_user(email, password):
     if user and _verify_password(password, user[2]):
         return {"id": user[0], "email": user[1]}
     return None
+
+
+def create_password_reset_token(email):
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    with get_connection() as conn:
+        with conn.cursor() as c:
+            c.execute(
+                "SELECT id FROM users WHERE email = %s",
+                (email.strip().lower(),),
+            )
+            user = c.fetchone()
+            if not user:
+                return None
+
+            c.execute(
+                "DELETE FROM password_reset_tokens WHERE user_id = %s",
+                (user[0],),
+            )
+            c.execute(
+                """
+                INSERT INTO password_reset_tokens (token_hash, user_id, expires_at)
+                VALUES (%s, %s, CURRENT_TIMESTAMP + INTERVAL '30 minutes')
+                """,
+                (token_hash, user[0]),
+            )
+            conn.commit()
+    return token
+
+
+def reset_password(token, new_password):
+    if not token or not new_password:
+        return False
+
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with get_connection() as conn:
+        with conn.cursor() as c:
+            c.execute(
+                """
+                SELECT user_id
+                FROM password_reset_tokens
+                WHERE token_hash = %s AND expires_at > CURRENT_TIMESTAMP
+                FOR UPDATE
+                """,
+                (token_hash,),
+            )
+            reset_request = c.fetchone()
+            if not reset_request:
+                return False
+
+            user_id = reset_request[0]
+            c.execute(
+                "UPDATE users SET password_hash = %s WHERE id = %s",
+                (_hash_password(new_password), user_id),
+            )
+            c.execute(
+                "DELETE FROM password_reset_tokens WHERE user_id = %s",
+                (user_id,),
+            )
+            conn.commit()
+    return True
 
 
 # --- Collections ---
