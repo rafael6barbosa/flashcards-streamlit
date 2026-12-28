@@ -6,6 +6,7 @@ from urllib.parse import quote
 import streamlit as st
 import pandas as pd
 import json
+import time
 import db
 
 # Initialize the database on startup
