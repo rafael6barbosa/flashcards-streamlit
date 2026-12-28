@@ -92,15 +92,6 @@ def init_db():
         )
     """)
 
-    # Create Tratak Sessions table
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS tratak_sessions (
-            id SERIAL PRIMARY KEY,
-            duration_seconds INTEGER NOT NULL,
-            practiced_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
     c.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id SERIAL PRIMARY KEY,
@@ -513,29 +504,6 @@ def get_deck_performance(deck_id):
             cards_stats = c.fetchall()
 
     return {"global": global_stats, "cards": cards_stats}
-
-
-# --- Tratak ---
-def save_tratak_session(duration_seconds):
-    """Records a completed Tratak session."""
-    with get_connection() as conn:
-        with conn.cursor() as c:
-            c.execute(
-                "INSERT INTO tratak_sessions (duration_seconds) VALUES (%s)",
-                (duration_seconds,),
-            )
-            conn.commit()
-
-
-def get_tratak_history():
-    """Returns all Tratak sessions ordered by most recent first."""
-    with get_connection() as conn:
-        with conn.cursor() as c:
-            c.execute(
-                "SELECT id, duration_seconds, practiced_at FROM tratak_sessions ORDER BY practiced_at DESC"
-            )
-            return c.fetchall()
-
 
 if __name__ == "__main__":
     init_db()

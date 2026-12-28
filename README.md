@@ -52,7 +52,20 @@ APP_URL=http://localhost:8501
 
 `DATABASE_URL` é obrigatória. `ADMIN_EMAIL` e `ADMIN_PASSWORD` são opcionais; quando definidos juntos, a conta é criada na inicialização se ainda não existir. A senha de administrador deve ser definida por um mecanismo seguro fora do código.
 
-As configurações SMTP são necessárias para o envio de links de recuperação. O servidor usa STARTTLS na porta configurada (587 por padrão). `SMTP_USERNAME` e `SMTP_PASSWORD` devem ser fornecidos juntos; se o servidor não exigir autenticação, ambos podem ser omitidos. Em produção, `APP_URL` deve ser a URL pública completa da aplicação, sem barra final nem parâmetros de consulta. O valor local padrão é `http://localhost:8501`.
+As configurações SMTP são necessárias para o envio de links de recuperação. A porta 465 usa SSL e as portas STARTTLS usam `starttls()`. `SMTP_USERNAME` e `SMTP_PASSWORD` devem ser fornecidos juntos; se o servidor não exigir autenticação, ambos podem ser omitidos. Em produção, `APP_URL` deve ser a URL pública completa da aplicação, sem barra final nem parâmetros de consulta. O valor local padrão é `http://localhost:8501`.
+
+Para Zoho Mail, use o servidor correspondente à região da conta:
+
+```dotenv
+SMTP_HOST=smtp.zoho.com
+SMTP_PORT=465
+SMTP_USERNAME=usuario@seudominio.com
+SMTP_PASSWORD=senha-de-aplicativo-zoho
+SMTP_FROM_EMAIL=usuario@seudominio.com
+APP_URL=https://seu-app.streamlit.app
+```
+
+Para uma organização gratuita Zoho, use `smtp.zoho.com`. Para uma organização paga, use `smtppro.zoho.com`. As duas opções usam porta 465 com SSL. Para contas Zoho europeias, use `smtp.zoho.eu`. Configure a autenticação multifator e gere uma senha de aplicativo no Zoho antes de preencher `SMTP_PASSWORD`; não use a senha normal da conta.
 
 No Streamlit Community Cloud, cadastre os mesmos valores em **App settings > Secrets**, em formato TOML, por exemplo:
 

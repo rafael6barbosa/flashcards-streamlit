@@ -6,9 +6,7 @@ from urllib.parse import quote
 import streamlit as st
 import pandas as pd
 import json
-import time
 import db
-from solidos_platonicos import circulo_svg, solidos_platonicos
 
 # Initialize the database on startup
 db.init_db()
@@ -50,8 +48,18 @@ def _send_password_reset_email(email, token, smtp_settings):
         "Se você não solicitou a redefinição, ignore esta mensagem."
     )
 
-    with smtplib.SMTP(smtp_settings["host"], smtp_settings["port"], timeout=15) as server:
-        server.starttls()
+    if smtp_settings["port"] == 465:
+        server_context = smtplib.SMTP_SSL(
+            smtp_settings["host"], smtp_settings["port"], timeout=15
+        )
+    else:
+        server_context = smtplib.SMTP(
+            smtp_settings["host"], smtp_settings["port"], timeout=15
+        )
+
+    with server_context as server:
+        if smtp_settings["port"] != 465:
+            server.starttls()
         if smtp_settings["username"]:
             server.login(smtp_settings["username"], smtp_settings["password"])
         server.send_message(message)
@@ -178,10 +186,6 @@ def cached_get_cards(deck_id):
 def cached_get_questions(deck_id):
     return db.get_questions(deck_id)
 
-@st.cache_data(ttl=60)
-def cached_get_tratak_history():
-    return db.get_tratak_history()
-
 st.title("📇 Flashcards@")
 st.markdown("> *\"That's how knowledge works. It builds up, like compound interest.\" - Warren Buffett*")
 
@@ -191,7 +195,7 @@ st.sidebar.caption(st.session_state.authenticated_user["email"])
 if st.sidebar.button("Sair", use_container_width=True):
     st.session_state.authenticated_user = None
     st.rerun()
-menu = ["Estudar", "Estudar Questões", "Desempenho", "Upload de Cards", "Upload de Questões", "Gerenciar Coleções & Decks", "Gerenciar Cards", "Gerenciar Questões", "Meditação"]
+menu = ["Estudar", "Estudar Questões", "Desempenho", "Upload de Cards", "Upload de Questões", "Gerenciar Coleções & Decks", "Gerenciar Cards", "Gerenciar Questões"]
 choice = st.sidebar.radio("Ir para", menu)
 
 if choice == "Estudar":
@@ -680,167 +684,5 @@ elif choice == "Gerenciar Questões":
     else:
         st.warning("Nenhuma coleção criada.")
 
-elif choice == "Meditação":
-    # Oculta o indicador de estado de execução (Status Widget / st.rerun)
-    st.markdown("""
-        <style>
-        div[data-testid="stStatusWidget"] {
-            visibility: hidden;
-            display: none !important;
-        }
-        </style>
-    """, unsafe_allow_html=True)
-    st.header("🧘 Meditação")
-    meditation_mode = st.radio(
-        "Escolha a prática",
-        ["Tratak", "Sólidos Platônicos"],
-        horizontal=True,
-        key="meditation_mode",
-    )
-
-    st.subheader("🔵 Tratak")
-    st.markdown("""
-    > *Tratak é uma prática de meditação em que você foca o olhar num único ponto sem piscar.*  
-    > Escolha a duração, inicie e mantenha o foco no ponto central do círculo.
-    """)
-
-    # ── Session state init ────────────────────────────────────────────────────
-    if 'tratak_running' not in st.session_state:
-        st.session_state.tratak_running = False
-    if 'tratak_remaining' not in st.session_state:
-        st.session_state.tratak_remaining = 0
-    if 'tratak_total' not in st.session_state:
-        st.session_state.tratak_total = 0
-    if 'tratak_last_tick' not in st.session_state:
-        st.session_state.tratak_last_tick = 0.0
-    if 'tratak_saved' not in st.session_state:
-        st.session_state.tratak_saved = False
-
-    # ── Duration selector ────────────────────────────────────────────────────
-    duration_options = {"1 minuto": 60, "5 minutos": 300, "10 minutos": 600, "15 minutos": 900}
-    if not st.session_state.tratak_running:
-        selected_label = st.radio(
-            "Duração da sessão:",
-            list(duration_options.keys()),
-            horizontal=True,
-            key="tratak_dur_radio"
-        )
-        chosen_seconds = duration_options[selected_label]
-    else:
-        chosen_seconds = st.session_state.tratak_total
-
-    # ── Circle widget (Responsivo) ────────────────────────────────────────────
-    remaining = st.session_state.tratak_remaining
-    total     = st.session_state.tratak_total if st.session_state.tratak_total > 0 else chosen_seconds
-    mins, secs = divmod(remaining, 60)
-    timer_text = f"{mins:02d}:{secs:02d}"
-
-    if meditation_mode == "Tratak":
-        st.markdown(circulo_svg, unsafe_allow_html=True)
-    else:
-        solid_names = ["tetraedro", "cubo", "octaedro", "dodecaedro", "icosaedro"]
-        solid_name = solid_names[int(time.time()) % len(solid_names)]
-        st.markdown(solidos_platonicos[solid_name], unsafe_allow_html=True)
-
-    # ── Cronômetro separado ────────────────────────────────────────────────────
-    timer_html = f"""
-    <div style="display:flex; justify-content:center; margin: 0 0 24px 0;">
-      <span style="
-        font-family: 'Courier New', monospace;
-        font-size: clamp(2.5rem, 10vw, 4rem);
-        font-weight: 800;
-        letter-spacing: 6px;
-        color: #3949ab;
-        background: #f0f2ff;
-        border: 3px solid #c5cae9;
-        border-radius: 16px;
-        padding: clamp(5px, 2vw, 10px) clamp(20px, 5vw, 36px);
-      ">{timer_text}</span>
-    </div>
-    """
-    st.markdown(timer_html, unsafe_allow_html=True)
-
-    # ── Start / Stop buttons ──────────────────────────────────────────────────
-    col1, col2, col3 = st.columns([1, 2, 1])
-    with col2:
-        if not st.session_state.tratak_running:
-            if st.button("▶ Iniciar", use_container_width=True, type="primary"):
-                st.session_state.tratak_total     = chosen_seconds
-                st.session_state.tratak_remaining = chosen_seconds
-                st.session_state.tratak_running   = True
-                st.session_state.tratak_last_tick = time.time()
-                st.session_state.tratak_saved     = False
-                st.rerun()
-        else:
-            if st.button("⏹ Parar", use_container_width=True):
-                elapsed = st.session_state.tratak_total - st.session_state.tratak_remaining
-                if elapsed > 0 and not st.session_state.tratak_saved:
-                    db.save_tratak_session(elapsed)
-                    st.session_state.tratak_saved = True
-                st.session_state.tratak_running   = False
-                st.session_state.tratak_remaining = 0
-                st.rerun()
-
-    # ── Countdown tick ────────────────────────────────────────────────────────
-    if st.session_state.tratak_running:
-        now = time.time()
-        elapsed_tick = now - st.session_state.tratak_last_tick
-        st.session_state.tratak_last_tick = now
-        st.session_state.tratak_remaining = max(
-            0, st.session_state.tratak_remaining - int(elapsed_tick)
-        )
-
-        if st.session_state.tratak_remaining <= 0:
-            # Session complete
-            if not st.session_state.tratak_saved:
-                db.save_tratak_session(st.session_state.tratak_total)
-                st.session_state.tratak_saved = True
-            st.session_state.tratak_running = False
-            st.success("✅ Sessão concluída! Muito bem.")
-            st.balloons()
-        else:
-            time.sleep(1)
-            st.rerun()
-
-    # ── Evolution chart ───────────────────────────────────────────────────────
-    st.markdown("---")
-    st.subheader("📈 Evolução das Sessões")
-
-    history = cached_get_tratak_history()
-    if history:
-        df_hist = pd.DataFrame(history, columns=["ID", "Duração (s)", "Data/Hora"])
-        df_hist["Data/Hora"] = pd.to_datetime(df_hist["Data/Hora"])
-        df_hist["Data"] = df_hist["Data/Hora"].dt.strftime("%d/%m %H:%M")
-        df_hist["Duração (min)"] = (df_hist["Duração (s)"] / 60).round(2)
-
-        # Summary metrics (responsivo: 1 coluna em mobile, 3 em desktop)
-        metric_cols = st.columns(1) if st.session_state.get('is_mobile') else st.columns(3)
-        
-        total_sessions = len(df_hist)
-        total_minutes  = df_hist["Duração (s)"].sum() // 60
-        avg_minutes    = df_hist["Duração (s)"].mean() / 60
-
-        m_cols = st.columns(2)
-        m_cols[0].metric("Total de Sessões", total_sessions)
-        m_cols[1].metric("Total de Minutos", int(total_minutes))
-        st.metric("Média por Sessão", f"{avg_minutes:.1f} min")
-
-        # Bar chart (chronological order)
-        df_chart = df_hist.iloc[::-1].reset_index(drop=True)
-        st.bar_chart(
-            data=df_chart.set_index("Data")["Duração (min)"],
-            use_container_width=True,
-            height=300
-        )
-
-        # Full history table
-        with st.expander("Ver histórico completo"):
-            st.dataframe(
-                df_hist[["Data/Hora", "Duração (s)", "Duração (min)"]],
-                hide_index=True,
-                use_container_width=True
-            )
-    else:
-        st.info("Nenhuma sessão registrada ainda. Complete sua primeira prática!")
 
 
