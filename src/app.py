@@ -95,19 +95,20 @@ if st.session_state.authenticated_user is None:
     st.markdown(
         """
         <style>
-            [data-testid="stAppViewContainer"] > section.main .block-container {
-                max-width: 430px;
-                width: 100%;
-                min-height: calc(100vh - 2rem);
-                margin: 0 auto;
-                padding-top: 2rem;
+            [data-testid="stAppViewContainer"] > section.main > div {
+                padding-top: max(2rem, calc((100vh - 420px) / 2));
                 padding-bottom: 2rem;
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
             }
             [data-testid="stHeader"] {
                 min-height: 0;
+            }
+            [data-testid="stForm"],
+            [data-testid="stExpander"],
+            [data-testid="stAlert"] {
+                max-width: 430px;
+                width: 100%;
+                margin-left: auto;
+                margin-right: auto;
             }
             h1 {
                 text-align: center;
@@ -115,15 +116,18 @@ if st.session_state.authenticated_user is None:
                 line-height: 1.15;
                 margin-bottom: 1rem;
             }
-            [data-testid="stForm"] {
-                width: 100%;
-            }
             @media (max-width: 640px) {
-                [data-testid="stAppViewContainer"] > section.main .block-container {
-                    max-width: 100%;
-                    min-height: auto;
-                    padding: 2rem 0.75rem 1.5rem;
-                    justify-content: flex-start;
+                [data-testid="stAppViewContainer"] > section.main > div {
+                    padding-top: 2rem;
+                    padding-bottom: 1.5rem;
+                }
+                [data-testid="stColumn"]:nth-child(1),
+                [data-testid="stColumn"]:nth-child(3) {
+                    display: none;
+                }
+                [data-testid="stColumn"]:nth-child(2) {
+                    width: 100% !important;
+                    flex: 1 1 100% !important;
                 }
                 h1 {
                     font-size: 1.65rem;
@@ -133,45 +137,48 @@ if st.session_state.authenticated_user is None:
         """,
         unsafe_allow_html=True,
     )
-    st.title("Login")
-    if st.session_state.pop("password_reset_complete", False):
-        st.success("Senha redefinida com sucesso. Entre com sua nova senha.")
+    left_space, login_column, right_space = st.columns([1, 2, 1], gap="small")
 
-    with st.form("login_form"):
-        email = st.text_input("E-mail")
-        password = st.text_input("Senha", type="password")
-        submitted = st.form_submit_button("Entrar", use_container_width=True)
+    with login_column:
+        st.title("Login")
+        if st.session_state.pop("password_reset_complete", False):
+            st.success("Senha redefinida com sucesso. Entre com sua nova senha.")
 
-    if submitted:
-        user = db.authenticate_user(email, password)
-        if user:
-            st.session_state.authenticated_user = user
-            st.rerun()
-        else:
-            st.error("E-mail ou senha inválidos.")
+        with st.form("login_form"):
+            email = st.text_input("E-mail")
+            password = st.text_input("Senha", type="password")
+            submitted = st.form_submit_button("Entrar", use_container_width=True)
 
-    with st.expander("Esqueceu sua senha?"):
-        with st.form("password_recovery_form"):
-            recovery_email = st.text_input("E-mail cadastrado")
-            recovery_submitted = st.form_submit_button(
-                "Enviar link de redefinição",
-                use_container_width=True,
-            )
+        if submitted:
+            user = db.authenticate_user(email, password)
+            if user:
+                st.session_state.authenticated_user = user
+                st.rerun()
+            else:
+                st.error("E-mail ou senha inválidos.")
 
-        if recovery_submitted:
-            try:
-                smtp_settings = _smtp_settings()
-                token = db.create_password_reset_token(recovery_email)
-                if token:
-                    _send_password_reset_email(recovery_email.strip(), token, smtp_settings)
-            except (OSError, smtplib.SMTPException, ValueError):
-                logging.getLogger(__name__).exception(
-                    "Falha ao processar o envio de redefinição de senha."
+        with st.expander("Esqueceu sua senha?"):
+            with st.form("password_recovery_form"):
+                recovery_email = st.text_input("E-mail cadastrado")
+                recovery_submitted = st.form_submit_button(
+                    "Enviar link de redefinição",
+                    use_container_width=True,
                 )
-            st.info(
-                "Se o e-mail estiver cadastrado, você receberá um link para redefinir "
-                "a senha. Verifique também a pasta de spam."
-            )
+
+            if recovery_submitted:
+                try:
+                    smtp_settings = _smtp_settings()
+                    token = db.create_password_reset_token(recovery_email)
+                    if token:
+                        _send_password_reset_email(recovery_email.strip(), token, smtp_settings)
+                except (OSError, smtplib.SMTPException, ValueError):
+                    logging.getLogger(__name__).exception(
+                        "Falha ao processar o envio de redefinição de senha."
+                    )
+                st.info(
+                    "Se o e-mail estiver cadastrado, você receberá um link para redefinir "
+                    "a senha. Verifique também a pasta de spam."
+                )
     st.stop()
 
 # Custom CSS para melhor responsividade
@@ -187,6 +194,11 @@ st.markdown("""
             font-size: 1.65rem;
             line-height: 1.15;
             margin-bottom: 0.75rem;
+        }
+        h3 {
+            font-size: 1.1rem;
+            line-height: 1.2;
+            margin-bottom: 0.5rem;
         }
         [data-testid="stColumns"] {
             margin-left: -0.5rem;
@@ -237,9 +249,10 @@ def cached_get_cards(deck_id):
 def cached_get_questions(deck_id):
     return db.get_questions(deck_id)
 
-st.title("Flashcards")
+# st.title("Flashcards")
 
 # Navigation Sidebar
+st.sidebar.markdown("### Flashcards")
 st.sidebar.title("Navegação")
 st.sidebar.caption(st.session_state.authenticated_user["email"])
 if st.sidebar.button("Sair", use_container_width=True):
@@ -293,13 +306,13 @@ if choice == "Estudar":
                     st.caption(f"{st.session_state.current_card_index + 1}/{len(cards)}")
                 
                 # Flashcard Display - responsivo
-                st.markdown("### Pergunta (Frente):")
+                st.subheader("Pergunta (Frente):")
                 st.info(card['front'])
                 if card['tags']:
                     st.caption(f"Tags: {card['tags']}")
                 
                 if st.session_state.show_answer:
-                    st.markdown("### Resposta (Verso):")
+                    st.subheader("Resposta (Verso):")
                     st.success(card['back'])
                     
                     st.write("Como você foi?")
