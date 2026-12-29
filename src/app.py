@@ -138,6 +138,15 @@ st.markdown("""
 <style>
     /* Mobile-first responsive adjustments */
     @media (max-width: 640px) {
+        .block-container {
+            padding-top: 1rem;
+            padding-bottom: 1rem;
+        }
+        h1 {
+            font-size: 1.65rem;
+            line-height: 1.15;
+            margin-bottom: 0.75rem;
+        }
         [data-testid="stColumns"] {
             margin-left: -0.5rem;
             margin-right: -0.5rem;
@@ -187,8 +196,7 @@ def cached_get_cards(deck_id):
 def cached_get_questions(deck_id):
     return db.get_questions(deck_id)
 
-st.title("📇 Flashcards@")
-st.markdown("> *\"That's how knowledge works. It builds up, like compound interest.\" - Warren Buffett*")
+st.title("📇 Flashcards")
 
 # Navigation Sidebar
 st.sidebar.title("Navegação")
