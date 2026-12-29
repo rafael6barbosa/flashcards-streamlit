@@ -92,6 +92,47 @@ if reset_token:
     st.stop()
 
 if st.session_state.authenticated_user is None:
+    st.markdown(
+        """
+        <style>
+            [data-testid="stAppViewContainer"] > section.main .block-container {
+                max-width: 430px;
+                width: 100%;
+                min-height: calc(100vh - 2rem);
+                margin: 0 auto;
+                padding-top: 2rem;
+                padding-bottom: 2rem;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+            [data-testid="stHeader"] {
+                min-height: 0;
+            }
+            h1 {
+                text-align: center;
+                font-size: 2rem;
+                line-height: 1.15;
+                margin-bottom: 1rem;
+            }
+            [data-testid="stForm"] {
+                width: 100%;
+            }
+            @media (max-width: 640px) {
+                [data-testid="stAppViewContainer"] > section.main .block-container {
+                    max-width: 100%;
+                    min-height: auto;
+                    padding: 2rem 0.75rem 1.5rem;
+                    justify-content: flex-start;
+                }
+                h1 {
+                    font-size: 1.65rem;
+                }
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
     st.title("Login")
     if st.session_state.pop("password_reset_complete", False):
         st.success("Senha redefinida com sucesso. Entre com sua nova senha.")
@@ -196,7 +237,7 @@ def cached_get_cards(deck_id):
 def cached_get_questions(deck_id):
     return db.get_questions(deck_id)
 
-st.title("📇 Flashcards")
+st.title("Flashcards")
 
 # Navigation Sidebar
 st.sidebar.title("Navegação")
