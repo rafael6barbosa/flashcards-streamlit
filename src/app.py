@@ -196,8 +196,8 @@ st.markdown("""
             margin-bottom: 0.75rem;
         }
         h3 {
-            font-size: 1.1rem;
-            line-height: 1.2;
+            font-size: 1.0rem;
+            line-height: 1.1;
             margin-bottom: 0.5rem;
         }
         [data-testid="stColumns"] {
@@ -252,8 +252,7 @@ def cached_get_questions(deck_id):
 # st.title("Flashcards")
 
 # Navigation Sidebar
-st.sidebar.markdown("### Flashcards")
-st.sidebar.title("Navegação")
+st.sidebar.title("Flashcards")
 st.sidebar.caption(st.session_state.authenticated_user["email"])
 if st.sidebar.button("Sair", use_container_width=True):
     st.session_state.authenticated_user = None
